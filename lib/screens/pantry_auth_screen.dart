@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/pantry_auth_repository.dart';
 import '../services/pantry_repository.dart';
+import '../services/reminder_preferences_repository.dart';
 import '../theme/pocketpantry_colors.dart';
 import 'pantry_screen.dart';
 
@@ -12,12 +13,14 @@ class PantryAuthScreen extends StatefulWidget {
     required this.repository,
     required this.barcodeService,
     required this.authRepository,
+    this.reminderPreferences,
     this.initiallyShowLogin = false,
   });
 
   final PantryRepository repository;
   final BarcodeLookupService barcodeService;
   final PantryAuthRepository authRepository;
+  final ReminderPreferencesRepository? reminderPreferences;
   final bool initiallyShowLogin;
 
   @override
@@ -113,11 +116,32 @@ class _PantryAuthScreenState extends State<PantryAuthScreen> {
         return;
       }
 
-      Navigator.of(context).pushAndRemoveUntil(
+      final navigator = Navigator.of(context);
+      final pantryRepository = widget.repository;
+      final barcodeService = widget.barcodeService;
+      final authRepository = widget.authRepository;
+      final reminderPreferences = widget.reminderPreferences;
+      navigator.pushAndRemoveUntil(
         MaterialPageRoute<void>(
           builder: (_) => PantryScreen(
-            repository: widget.repository,
-            barcodeService: widget.barcodeService,
+            repository: pantryRepository,
+            barcodeService: barcodeService,
+            authRepository: authRepository,
+            reminderPreferences: reminderPreferences,
+            onLogout: () {
+              navigator.pushAndRemoveUntil(
+                MaterialPageRoute<void>(
+                  builder: (_) => PantryAuthScreen(
+                    repository: pantryRepository,
+                    barcodeService: barcodeService,
+                    authRepository: authRepository,
+                    reminderPreferences: reminderPreferences,
+                    initiallyShowLogin: true,
+                  ),
+                ),
+                (route) => false,
+              );
+            },
           ),
         ),
         (route) => false,

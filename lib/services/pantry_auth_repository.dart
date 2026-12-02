@@ -9,7 +9,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// The included implementation is a local prototype so the sign-up/sign-in
 /// flow can be demonstrated without a backend. Replace it with Firebase,
 /// Supabase, or your university's API before using real accounts in production.
+class PantryAccount {
+  const PantryAccount({required this.name, required this.email});
+
+  final String name;
+  final String email;
+}
+
 abstract interface class PantryAuthRepository {
+  Future<PantryAccount?> loadAccount();
   Future<bool> createAccount({
     required String name,
     required String email,
@@ -29,6 +37,14 @@ class SharedPreferencesPantryAuthRepository implements PantryAuthRepository {
   static const _passwordHashKey = 'pocket_pantry_account_password_hash_v1';
 
   final SharedPreferencesAsync _preferences;
+
+  @override
+  Future<PantryAccount?> loadAccount() async {
+    final name = await _preferences.getString(_nameKey);
+    final email = await _preferences.getString(_emailKey);
+    if (name == null || email == null) return null;
+    return PantryAccount(name: name, email: email);
+  }
 
   @override
   Future<bool> createAccount({
@@ -82,6 +98,15 @@ class InMemoryPantryAuthRepository implements PantryAuthRepository {
   String? _email;
   String? _password;
   String? displayName;
+  String? email;
+
+  @override
+  Future<PantryAccount?> loadAccount() async {
+    final savedName = displayName;
+    final savedEmail = email;
+    if (savedName == null || savedEmail == null) return null;
+    return PantryAccount(name: savedName, email: savedEmail);
+  }
 
   @override
   Future<bool> createAccount({
@@ -92,6 +117,7 @@ class InMemoryPantryAuthRepository implements PantryAuthRepository {
     final normalizedEmail = email.trim().toLowerCase();
     if (_email == normalizedEmail) return false;
     displayName = name.trim();
+    this.email = normalizedEmail;
     _email = normalizedEmail;
     _password = password;
     return true;

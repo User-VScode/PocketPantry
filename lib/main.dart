@@ -4,6 +4,7 @@ import 'screens/welcome_screen.dart';
 import 'services/open_food_facts_service.dart';
 import 'services/pantry_auth_repository.dart';
 import 'services/pantry_repository.dart';
+import 'services/reminder_preferences_repository.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +19,7 @@ class PocketPantryApp extends StatelessWidget {
     final pantryRepository = SharedPreferencesPantryRepository();
     final barcodeService = OpenFoodFactsService();
     final authRepository = SharedPreferencesPantryAuthRepository();
+    final reminderPreferences = SharedPreferencesReminderPreferencesRepository();
 
     return MaterialApp(
       title: 'PocketPantry',
@@ -39,6 +41,7 @@ class PocketPantryApp extends StatelessWidget {
         repository: pantryRepository,
         barcodeService: barcodeService,
         authRepository: authRepository,
+        reminderPreferences: reminderPreferences,
       ),
     );
   }

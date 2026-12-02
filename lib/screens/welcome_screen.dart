@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/open_food_facts_service.dart';
 import '../services/pantry_auth_repository.dart';
 import '../services/pantry_repository.dart';
+import '../services/reminder_preferences_repository.dart';
 import '../theme/pocketpantry_colors.dart';
 import 'pantry_auth_screen.dart';
 
@@ -12,11 +13,13 @@ class WelcomeScreen extends StatelessWidget {
     required this.repository,
     required this.barcodeService,
     required this.authRepository,
+    this.reminderPreferences,
   });
 
   final PantryRepository repository;
   final BarcodeLookupService barcodeService;
   final PantryAuthRepository authRepository;
+  final ReminderPreferencesRepository? reminderPreferences;
 
   void _openAuth(BuildContext context, {bool showLogin = false}) {
     Navigator.of(context).push(
@@ -25,6 +28,7 @@ class WelcomeScreen extends StatelessWidget {
           repository: repository,
           barcodeService: barcodeService,
           authRepository: authRepository,
+          reminderPreferences: reminderPreferences,
           initiallyShowLogin: showLogin,
         ),
       ),

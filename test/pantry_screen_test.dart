@@ -22,7 +22,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('PocketPantry (0)'), findsOneWidget);
+    expect(find.text('My Pantry'), findsOneWidget);
     expect(find.text('Your pantry is empty.'), findsOneWidget);
   });
 
@@ -68,8 +68,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Milk'), findsOneWidget);
-    expect(find.text('Soon'), findsOneWidget);
-    expect(find.text('today'), findsOneWidget);
+    expect(find.text('Soon'), findsWidgets);
+    expect(find.text('Today'), findsOneWidget);
     expect(find.text('3.50 USD'), findsOneWidget);
     expect((await repository.loadItems()).length, 1);
   });

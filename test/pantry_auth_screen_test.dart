@@ -82,8 +82,21 @@ void main() {
     await tester.tap(find.byKey(const Key('auth_submit_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text('PocketPantry (0)'), findsOneWidget);
+    expect(find.text('My Pantry'), findsOneWidget);
     expect(find.text('Your pantry is empty.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('pantry_profile_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('alex@example.com'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('settings_logout_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Sign in'), findsOneWidget);
   });
 
   testWidgets('Log in tab displays Welcome Back and email/password inputs',
