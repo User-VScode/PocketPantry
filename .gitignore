@@ -1,0 +1,36 @@
+.dart_tool/
+.packages
+.pub-cache/
+build/
+coverage/
+.flutter-plugins
+.flutter-plugins-dependencies
+.metadata
+.idea/
+.vscode/
+*.iml
+.DS_Store
+android/.gradle/
+android/local.properties
+ios/Flutter/Generated.xcconfig
+ios/Flutter/flutter_export_environment.sh
+ios/Pods/
+ios/.symlinks/
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Android signing credentials
+android/key.properties
+*.jks
+*.keystore
+*.p12
+
+# Firebase configuration
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+
+# Generated files
+.dart_tool/
+build/
