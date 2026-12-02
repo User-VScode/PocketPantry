@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'screens/pantry_screen.dart';
+import 'screens/welcome_screen.dart';
 import 'services/open_food_facts_service.dart';
+import 'services/pantry_auth_repository.dart';
 import 'services/pantry_repository.dart';
 
 void main() {
@@ -14,27 +15,30 @@ class PocketPantryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pantryRepository = SharedPreferencesPantryRepository();
+    final barcodeService = OpenFoodFactsService();
+    final authRepository = SharedPreferencesPantryAuthRepository();
+
     return MaterialApp(
       title: 'PocketPantry',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF397A55)),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF12B88A)),
         scaffoldBackgroundColor: const Color(0xFFF8FAF7),
+        fontFamily: 'Roboto',
         appBarTheme: const AppBarTheme(centerTitle: false),
-        inputDecorationTheme: const InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-        ),
+        inputDecorationTheme: const InputDecorationTheme(filled: true),
         cardTheme: CardThemeData(
           elevation: 0,
           color: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
       ),
-      home: PantryScreen(
-        repository: SharedPreferencesPantryRepository(),
-        barcodeService: OpenFoodFactsService(),
+      home: WelcomeScreen(
+        repository: pantryRepository,
+        barcodeService: barcodeService,
+        authRepository: authRepository,
       ),
     );
   }
