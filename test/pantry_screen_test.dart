@@ -37,9 +37,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Add item'));
+    await tester.tap(find.byKey(const Key('add_food_button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Save item'));
+    await tester.tap(find.byKey(const Key('save_food_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Enter a food name.'), findsOneWidget);
@@ -58,13 +58,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Add item'));
+    await tester.tap(find.byKey(const Key('add_food_button')));
     await tester.pumpAndSettle();
 
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'Milk');
-    await tester.enterText(fields.at(2), '3.5');
-    await tester.tap(find.text('Save item'));
+    await tester.enterText(find.byKey(const Key('food_name_input')), 'Milk');
+    await tester.enterText(find.byKey(const Key('food_price_input')), '3.5');
+    await tester.tap(find.byKey(const Key('save_food_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('Milk'), findsOneWidget);

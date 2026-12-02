@@ -95,7 +95,10 @@ class _PantryScreenState extends State<PantryScreen> {
   Future<void> _addItem() async {
     final created = await Navigator.of(context).push<PantryItem>(
       MaterialPageRoute<PantryItem>(
-        builder: (_) => ItemFormScreen(barcodeService: widget.barcodeService),
+        builder: (_) => ItemFormScreen(
+          barcodeService: widget.barcodeService,
+          onOpenSettings: _openProfile,
+        ),
       ),
     );
     if (created != null && mounted) {
@@ -109,6 +112,7 @@ class _PantryScreenState extends State<PantryScreen> {
         builder: (_) => ItemDetailScreen(
           item: item,
           barcodeService: widget.barcodeService,
+          onOpenSettings: _openProfile,
         ),
       ),
     );

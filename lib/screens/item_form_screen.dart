@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../models/pantry_item.dart';
 import '../services/open_food_facts_service.dart';
+import '../theme/pocketpantry_colors.dart';
 import '../utils/pantry_rules.dart';
+import 'barcode_scanner_screen.dart';
 
 class ItemFormScreen extends StatefulWidget {
   const ItemFormScreen({
     super.key,
     required this.barcodeService,
     this.item,
+    this.onOpenSettings,
   });
 
   final BarcodeLookupService barcodeService;
   final PantryItem? item;
+  final VoidCallback? onOpenSettings;
 
   bool get isEditing => item != null;
 
@@ -28,7 +32,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
   late DateTime _expiryDate;
   bool _lookingUp = false;
   String? _barcodeMessage;
-  bool _barcodeNotFound = false;
+  bool _barcodeError = false;
 
   @override
   void initState() {
@@ -50,6 +54,40 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     super.dispose();
   }
 
+  String _isoDate(DateTime date) {
+    final normalized = calendarDate(date);
+    final year = normalized.year.toString().padLeft(4, '0');
+    final month = normalized.month.toString().padLeft(2, '0');
+    final day = normalized.day.toString().padLeft(2, '0');
+    return '$year-$month-$day';
+  }
+
+  void _changeExpiryDays(int amount) {
+    final next = calendarDate(_expiryDate.add(Duration(days: amount)));
+    final today = calendarDate(DateTime.now());
+    if (!widget.isEditing && next.isBefore(today)) return;
+    setState(() => _expiryDate = next);
+  }
+
+  void _setExpiryFromNow(int days) {
+    setState(() {
+      _expiryDate = calendarDate(DateTime.now().add(Duration(days: days)));
+    });
+  }
+
+  void _setExpiryFromMonths(int months) {
+    final date = calendarDate(DateTime.now());
+    final targetMonth = DateTime(date.year, date.month + months, 1);
+    final lastDay = DateTime(targetMonth.year, targetMonth.month + 1, 0).day;
+    setState(() {
+      _expiryDate = DateTime(
+        targetMonth.year,
+        targetMonth.month,
+        date.day > lastDay ? lastDay : date.day,
+      );
+    });
+  }
+
   Future<void> _chooseExpiryDate() async {
     final today = calendarDate(DateTime.now());
     final firstAllowedDate = widget.isEditing ? DateTime(2000, 1, 1) : today;
@@ -65,6 +103,21 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     }
   }
 
+  Future<void> _scanWithCamera() async {
+    final barcode = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const BarcodeScannerScreen(),
+      ),
+    );
+    if (barcode == null || barcode.trim().isEmpty || !mounted) return;
+    setState(() {
+      _barcodeController.text = barcode.trim();
+      _barcodeMessage = null;
+      _barcodeError = false;
+    });
+    await _lookupBarcode();
+  }
+
   Future<void> _lookupBarcode() async {
     final barcode = _barcodeController.text.trim();
     if (barcode.isEmpty || _lookingUp) return;
@@ -72,7 +125,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     setState(() {
       _lookingUp = true;
       _barcodeMessage = null;
-      _barcodeNotFound = false;
+      _barcodeError = false;
     });
 
     try {
@@ -80,25 +133,26 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
       if (!mounted) return;
       setState(() {
         _nameController.text = productName;
-        _barcodeMessage = 'Product found. Name filled in.';
+        _barcodeMessage = 'Found “$productName” — name filled in.';
+        _barcodeError = false;
       });
     } on ProductNotFoundException {
       if (!mounted) return;
       setState(() {
         _barcodeMessage = 'Product not found';
-        _barcodeNotFound = true;
+        _barcodeError = true;
       });
     } on BarcodeLookupNetworkException {
       if (!mounted) return;
       setState(() {
         _barcodeMessage = 'No connection, try again';
-        _barcodeNotFound = true;
+        _barcodeError = true;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _barcodeMessage = 'No connection, try again';
-        _barcodeNotFound = true;
+        _barcodeError = true;
       });
     } finally {
       if (mounted) setState(() => _lookingUp = false);
@@ -125,7 +179,6 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     if (!_formKey.currentState!.validate()) return;
     final today = calendarDate(DateTime.now());
     if (!widget.isEditing && _expiryDate.isBefore(today)) {
-      setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Expiry date cannot be in the past.')),
       );
@@ -144,112 +197,463 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     Navigator.of(context).pop(item);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final dateText = MaterialLocalizations.of(context).formatMediumDate(_expiryDate);
+  InputDecoration _fieldDecoration({
+    required String hint,
+    Widget? suffix,
+    String? suffixText,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: PocketPantryColors.input,
+      counterText: '',
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 19),
+      suffix: suffix,
+      suffixText: suffixText,
+      suffixStyle: const TextStyle(
+        color: PocketPantryColors.muted,
+        fontSize: 15,
+        fontWeight: FontWeight.w800,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: const BorderSide(color: Color(0xFFE4E4E2), width: 1.5),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: const BorderSide(color: Color(0xFFE4E4E2), width: 1.5),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: const BorderSide(color: PocketPantryColors.ink, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: const BorderSide(color: PocketPantryColors.red, width: 1.3),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(22),
+        borderSide: const BorderSide(color: PocketPantryColors.red, width: 1.5),
+      ),
+    );
+  }
 
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.isEditing ? 'Edit item' : 'Add item')),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: <Widget>[
-            TextFormField(
-              controller: _nameController,
-              maxLength: 40,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Food name *',
-                hintText: 'e.g. Milk',
-                border: OutlineInputBorder(),
+  Widget _sectionLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: PocketPantryColors.ink,
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  Widget _roundHeaderButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+    Color background = const Color(0xFFF4F4F1),
+    Color foreground = PocketPantryColors.ink,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: background,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 54,
+            height: 54,
+            child: Icon(icon, color: foreground, size: 27),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _barcodeCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: PocketPantryColors.input,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 66,
+                height: 66,
+                decoration: BoxDecoration(
+                  color: PocketPantryColors.yellow,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: const Icon(
+                  Icons.qr_code_2_rounded,
+                  color: PocketPantryColors.ink,
+                  size: 34,
+                ),
               ),
-              validator: _validateName,
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _barcodeController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Barcode (optional)',
-                hintText: 'Enter product barcode',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (_) {
-                setState(() {
-                  _barcodeMessage = null;
-                  _barcodeNotFound = false;
-                });
-              },
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _lookingUp || _barcodeController.text.trim().isEmpty
-                    ? null
-                    : _lookupBarcode,
-                icon: _lookingUp
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.qr_code_scanner),
-                label: Text(_lookingUp ? 'Looking up…' : 'Look up'),
-              ),
-            ),
-            if (_barcodeMessage != null) ...<Widget>[
-              const SizedBox(height: 2),
-              Text(
-                _barcodeMessage!,
-                style: TextStyle(
-                  color: _barcodeNotFound ? Theme.of(context).colorScheme.error : Colors.green.shade700,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(width: 15),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Barcode lookup',
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Optional · fills in the food name',
+                      style: TextStyle(
+                        color: PocketPantryColors.muted,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
-            const SizedBox(height: 20),
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Expiry date *',
-                border: OutlineInputBorder(),
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            height: 70,
+            child: FilledButton.icon(
+              key: const Key('scan_with_camera_button'),
+              onPressed: _lookingUp ? null : _scanWithCamera,
+              icon: const Icon(Icons.crop_free_rounded, size: 25),
+              label: const Text(
+                'Scan with camera',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: PocketPantryColors.ink,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: PocketPantryColors.ink.withValues(alpha: 0.45),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 23),
+          const Text(
+            'Or type the barcode',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(21),
+              border: Border.all(color: const Color(0xFFE3E3E0), width: 1.5),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: TextField(
+                    key: const Key('barcode_input'),
+                    controller: _barcodeController,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      setState(() {
+                        _barcodeMessage = null;
+                        _barcodeError = false;
+                      });
+                    },
+                    decoration: const InputDecoration(
+                      hintText: 'e.g. 3017620422003',
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 52,
+                  child: FilledButton(
+                    key: const Key('barcode_lookup_button'),
+                    onPressed: _lookingUp || _barcodeController.text.trim().isEmpty
+                        ? null
+                        : _lookupBarcode,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PocketPantryColors.ink,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: PocketPantryColors.ink.withValues(alpha: 0.4),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                    ),
+                    child: _lookingUp
+                        ? const SizedBox(
+                            width: 19,
+                            height: 19,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Look up',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_barcodeMessage != null) ...<Widget>[
+            const SizedBox(height: 15),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 14),
+              decoration: BoxDecoration(
+                color: _barcodeError
+                    ? const Color(0xFFFFE6E5)
+                    : const Color(0xFFCCF8E8),
+                borderRadius: BorderRadius.circular(15),
               ),
               child: Row(
                 children: <Widget>[
-                  Expanded(child: Text(dateText)),
-                  TextButton.icon(
-                    onPressed: _chooseExpiryDate,
-                    icon: const Icon(Icons.calendar_month),
-                    label: const Text('Choose'),
+                  Icon(
+                    _barcodeError ? Icons.error_outline_rounded : Icons.check_circle,
+                    color: _barcodeError
+                        ? PocketPantryColors.red
+                        : const Color(0xFF07845F),
+                    size: 21,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _barcodeMessage!,
+                      style: TextStyle(
+                        color: _barcodeError
+                            ? const Color(0xFF9D302D)
+                            : PocketPantryColors.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            TextFormField(
-              controller: _priceController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Price *',
-                hintText: '0.00',
-                suffixText: 'USD',
-                border: OutlineInputBorder(),
-              ),
-              validator: _validatePrice,
-            ),
-            const SizedBox(height: 28),
-            FilledButton.icon(
-              onPressed: _save,
-              icon: const Icon(Icons.save_outlined),
-              label: Text(widget.isEditing ? 'Save changes' : 'Save item'),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              '* Required fields. Price must be a number greater than or equal to zero.',
-              style: TextStyle(fontSize: 12),
-            ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _expiryDateField() {
+    final today = calendarDate(DateTime.now());
+    final canSubtract = widget.isEditing || _expiryDate.isAfter(today);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: _chooseExpiryDate,
+          child: Container(
+            height: 76,
+            padding: const EdgeInsets.fromLTRB(20, 9, 9, 9),
+            decoration: BoxDecoration(
+              color: PocketPantryColors.input,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFFE4E4E2), width: 1.5),
+            ),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    _isoDate(_expiryDate),
+                    style: const TextStyle(
+                      color: PocketPantryColors.ink,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                _dateStepButton(
+                  icon: Icons.remove_rounded,
+                  enabled: canSubtract,
+                  onTap: () => _changeExpiryDays(-1),
+                ),
+                const SizedBox(width: 8),
+                _dateStepButton(
+                  icon: Icons.add_rounded,
+                  enabled: true,
+                  onTap: () => _changeExpiryDays(1),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 11),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: <Widget>[
+              _datePreset('Today', 0),
+              _datePreset('+3 days', 3),
+              _datePreset('+1 week', 7),
+              _datePreset('+2 weeks', 14),
+              _datePreset('+1 month', 0, onTap: () => _setExpiryFromMonths(1)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _dateStepButton({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: enabled ? Colors.white : const Color(0xFFEAEAE7),
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(17),
+        onTap: enabled ? onTap : null,
+        child: SizedBox(
+          width: 52,
+          height: 54,
+          child: Icon(
+            icon,
+            size: 23,
+            color: enabled ? PocketPantryColors.ink : PocketPantryColors.muted,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _datePreset(String label, int days, {VoidCallback? onTap}) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 9),
+      child: Material(
+        color: const Color(0xFFE1E0DE),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: onTap ?? () => _setExpiryFromNow(days),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 11),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: PocketPantryColors.ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 34),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  _roundHeaderButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        widget.isEditing ? 'Edit food' : 'Add food',
+                        style: const TextStyle(
+                          color: PocketPantryColors.ink,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                    ),
+                  ),
+                  _roundHeaderButton(
+                    icon: Icons.settings_rounded,
+                    tooltip: 'Settings',
+                    onPressed: widget.onOpenSettings ?? () {},
+                    background: const Color(0xFFF4F4F1),
+                    foreground: const Color(0xFF969692),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _barcodeCard(),
+              const SizedBox(height: 34),
+              _sectionLabel('Food name *'),
+              TextFormField(
+                key: const Key('food_name_input'),
+                controller: _nameController,
+                maxLength: 40,
+                textCapitalization: TextCapitalization.words,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                decoration: _fieldDecoration(hint: 'e.g. Greek yogurt'),
+                validator: _validateName,
+              ),
+              const SizedBox(height: 24),
+              _sectionLabel('Expiry date *'),
+              _expiryDateField(),
+              const SizedBox(height: 29),
+              _sectionLabel('Price (USD) *'),
+              TextFormField(
+                key: const Key('food_price_input'),
+                controller: _priceController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                decoration: _fieldDecoration(hint: '0.00', suffixText: 'USD'),
+                validator: _validatePrice,
+              ),
+              const SizedBox(height: 29),
+              SizedBox(
+                height: 78,
+                child: FilledButton.icon(
+                  key: const Key('save_food_button'),
+                  onPressed: _save,
+                  icon: const Icon(Icons.check_circle, size: 22),
+                  label: Text(
+                    widget.isEditing ? 'Save changes' : 'Add to pantry',
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: PocketPantryColors.ink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                '* Required fields. Price must be a number greater than or equal to zero.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: PocketPantryColors.muted, fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
     );

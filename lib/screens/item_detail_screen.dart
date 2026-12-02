@@ -22,10 +22,12 @@ class ItemDetailScreen extends StatelessWidget {
     super.key,
     required this.item,
     required this.barcodeService,
+    this.onOpenSettings,
   });
 
   final PantryItem item;
   final BarcodeLookupService barcodeService;
+  final VoidCallback? onOpenSettings;
 
   Color _statusColor(PantryStatus status) {
     switch (status) {
@@ -55,6 +57,7 @@ class ItemDetailScreen extends StatelessWidget {
         builder: (_) => ItemFormScreen(
           item: item,
           barcodeService: barcodeService,
+          onOpenSettings: onOpenSettings,
         ),
       ),
     );
