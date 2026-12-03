@@ -1,5 +1,5 @@
 # PocketPantry
-  
+**Student Name:** Peter Succar  
 **Student ID:** `202302348`
 
 PocketPantry helps a student living alone record food at home, see what is nearing its expiry date, and avoid throwing food away. The app opens with a welcome screen, followed by account creation and sign-in, then a pantry dashboard and profile/settings page.
