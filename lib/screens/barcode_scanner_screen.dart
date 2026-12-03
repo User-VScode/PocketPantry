@@ -12,6 +12,25 @@ class BarcodeScannerScreen extends StatefulWidget {
 
 class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   bool _hasReturnedBarcode = false;
+  late final MobileScannerController _controller = MobileScannerController(
+    formats: const <BarcodeFormat>[
+      BarcodeFormat.ean13,
+      BarcodeFormat.ean8,
+      BarcodeFormat.upcA,
+      BarcodeFormat.upcE,
+      BarcodeFormat.code128,
+      BarcodeFormat.code39,
+      BarcodeFormat.code93,
+      BarcodeFormat.itf,
+      BarcodeFormat.codabar,
+    ],
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   void _onDetect(BarcodeCapture capture) {
     if (_hasReturnedBarcode) return;
@@ -38,6 +57,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
         fit: StackFit.expand,
         children: <Widget>[
           MobileScanner(
+            // Product barcodes only; ignore QR codes in the camera preview.
+            controller: _controller,
             onDetect: _onDetect,
             errorBuilder: (context, error) => Center(
               child: Padding(
@@ -70,8 +91,8 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
           IgnorePointer(
             child: Center(
               child: Container(
-                width: 290,
-                height: 180,
+                width: 320,
+                height: 135,
                 decoration: BoxDecoration(
                   border: Border.all(color: PocketPantryColors.yellow, width: 4),
                   borderRadius: BorderRadius.circular(24),

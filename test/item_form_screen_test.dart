@@ -144,4 +144,35 @@ void main() {
     expect(savedItem?.name, 'Greek yogurt');
     expect(savedItem?.price, 3.5);
   });
+  testWidgets('barcode section uses a barcode glyph and no Optional wording', (tester) async {
+    await tester.view.setPhysicalSize(const Size(430, 980));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: ItemFormScreen(barcodeService: _FakeBarcodeService())),
+    );
+
+    expect(find.byKey(const Key('barcode_lookup_glyph')), findsOneWidget);
+    expect(find.text('Scan or enter a product barcode'), findsOneWidget);
+    expect(find.textContaining('Optional'), findsNothing);
+  });
+
+  testWidgets('expiry date selection shows a green date and days-left summary', (tester) async {
+    await tester.view.setPhysicalSize(const Size(430, 980));
+    await tester.view.setDevicePixelRatio(1);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: ItemFormScreen(barcodeService: _FakeBarcodeService())),
+    );
+    await tester.tap(find.text('+1 week'));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('expiry_summary_banner')), findsOneWidget);
+    expect(find.textContaining('7 days left'), findsOneWidget);
+  });
+
 }

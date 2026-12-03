@@ -296,10 +296,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                   color: PocketPantryColors.yellow,
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: const Icon(
-                  Icons.qr_code_2_rounded,
-                  color: PocketPantryColors.ink,
-                  size: 34,
+                child: const Center(
+                  child: _BarcodeGlyph(key: Key('barcode_lookup_glyph')),
                 ),
               ),
               const SizedBox(width: 15),
@@ -313,7 +311,7 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'Optional · fills in the food name',
+                      'Scan or enter a product barcode',
                       style: TextStyle(
                         color: PocketPantryColors.muted,
                         fontSize: 14,
@@ -514,6 +512,50 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
     );
   }
 
+  String _formattedExpiryDate(DateTime date) {
+    const weekdays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = <String>[
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${weekdays[date.weekday - 1]}, ${months[date.month - 1]} ${date.day}, ${date.year}';
+  }
+
+  Widget _expirySummaryField() {
+    final remaining = daysLeft(_expiryDate, DateTime.now());
+    final daysText = remaining < 0
+        ? '${remaining.abs()} ${remaining.abs() == 1 ? 'day' : 'days'} ago'
+        : remaining == 0
+            ? 'Expires today'
+            : '$remaining ${remaining == 1 ? 'day' : 'days'} left';
+
+    return Container(
+      key: const Key('expiry_summary_banner'),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+      decoration: BoxDecoration(
+        color: const Color(0xFFCCF8E8),
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: <Widget>[
+          const Icon(Icons.calendar_month_rounded, color: Color(0xFF087A5D), size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '${_formattedExpiryDate(_expiryDate)} · $daysText',
+              style: const TextStyle(
+                color: Color(0xFF087A5D),
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _dateStepButton({
     required IconData icon,
     required bool enabled,
@@ -618,6 +660,8 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
               const SizedBox(height: 24),
               _sectionLabel('Expiry date *'),
               _expiryDateField(),
+              const SizedBox(height: 12),
+              _expirySummaryField(),
               const SizedBox(height: 29),
               _sectionLabel('Price (USD) *'),
               TextFormField(
@@ -655,6 +699,39 @@ class _ItemFormScreenState extends State<ItemFormScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+
+/// A compact vertical-bar glyph used to distinguish product barcodes from QR codes.
+class _BarcodeGlyph extends StatelessWidget {
+  const _BarcodeGlyph({super.key});
+
+  static const List<double> _barWidths = <double>[
+    2, 1, 3, 1, 2, 1, 4, 1, 2, 2, 1, 3, 1,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 39,
+      height: 34,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          for (var i = 0; i < _barWidths.length; i++)
+            Container(
+              width: _barWidths[i],
+              margin: EdgeInsets.only(right: i == _barWidths.length - 1 ? 0 : 1.2),
+              decoration: BoxDecoration(
+                color: PocketPantryColors.ink,
+                borderRadius: BorderRadius.circular(0.5),
+              ),
+            ),
+        ],
       ),
     );
   }
